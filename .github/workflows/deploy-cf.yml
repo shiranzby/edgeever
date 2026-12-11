@@ -1,0 +1,53 @@
+name: Deploy EdgeEver to Cloudflare
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edgeever-cf-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'shiranzby/edgeever'
+    name: Build and deploy Cloudflare Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+      EDGE_EVER_WORKER_NAME: edgeever
+      EDGE_EVER_D1_DATABASE_NAME: edgeever
+      EDGE_EVER_D1_DATABASE_ID: acd939f9-60c2-4547-be59-1379fdcafff7
+      EDGE_EVER_R2_BUCKET_NAME: edgeever-resources
+      EDGE_EVER_AUTH_USERNAME: shiran
+      EDGE_EVER_USE_EXISTING_AUTH_SECRET: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: |
+          for attempt in 1 2 3; do
+            if bun install --frozen-lockfile; then
+              exit 0
+            fi
+            if [[ "$attempt" = "3" ]]; then
+              exit 1
+            fi
+            sleep "$((15 * attempt))"
+          done
+
+      - name: Build and deploy to Cloudflare
+        run: bun run deploy
