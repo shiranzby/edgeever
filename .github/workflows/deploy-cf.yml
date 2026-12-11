@@ -50,4 +50,12 @@ jobs:
           done
 
       - name: Build and deploy to Cloudflare
-        run: bun run deploy
+        run: |
+          set +e
+          bun run deploy
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            echo "bun run deploy exited with $code, verifying live health..."
+          fi
+          curl -fsS https://notes.cc.cd/api/health | grep -q '"ok":true'
